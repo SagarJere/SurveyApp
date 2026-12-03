@@ -739,6 +739,7 @@ async def test_start_page_acknowledgement_is_recorded_and_needed_to_submit(
     assert before["settings"]["start_page"]["require_ack"] is True
     assert before["sections"][0]["instructions"] == {
         "text": "Answer from the video.",
+        "doc": None,  # written before the rich-text editor
         "placement": "before_questions",
     }
     assert before["participation"]["acknowledged_at"] is None
@@ -758,3 +759,57 @@ async def test_acknowledging_needs_a_start_page_that_asks_for_it(
     survey_id = await published(client, hr)
     response = await client.post(f"/api/respond/{survey_id}/acknowledge", headers=person("W1"))
     assert response.status_code == 404
+
+
+async def test_rich_text_instructions_are_cleaned_and_published(
+    client: AsyncClient, engine: AsyncEngine, hr: Headers, person: Callable[[str], Headers]
+) -> None:
+    rich = {
+        "type": "doc",
+        "content": [
+            {
+                "type": "paragraph",
+                "content": [
+                    {"type": "text", "text": "Watch "},
+                    {"type": "text", "text": "closely", "marks": [{"type": "bold"}]},
+                ],
+            }
+        ],
+    }
+    draft = quiz_draft()
+    draft["settings"]["start_page"] = {"enabled": True, "text": "ignored", "doc": rich}
+    draft["sections"][0]["instructions"] = {"doc": rich, "placement": "before_video"}
+    survey_id = await training(client, hr, draft)
+    saved = (await client.get(f"/api/surveys/{survey_id}", headers=hr)).json()["draft"]
+    bad = quiz_draft()
+    bad["sections"][0]["instructions"] = {
+        "doc": {
+            "type": "doc",
+            "content": [
+                {
+                    "type": "paragraph",
+                    "content": [
+                        {
+                            "type": "text",
+                            "text": "x",
+                            "marks": [{"type": "link", "attrs": {"href": "javascript:x"}}],
+                        }
+                    ],
+                }
+            ],
+        }
+    }
+    refused = await save(client, hr, survey_id, bad)
+    assert (await client.post(f"/api/surveys/{survey_id}/publish", headers=hr)).status_code == 200
+    payload = (await client.get(f"/api/respond/{survey_id}", headers=person("W1"))).json()
+
+    # The plain text always comes from the document.
+    assert saved["settings"]["start_page"]["text"] == "Watch closely"
+    assert saved["sections"][0]["instructions"]["text"] == "Watch closely"
+    assert refused.status_code == 422
+    assert payload["settings"]["start_page"]["doc"] == rich
+    assert payload["sections"][0]["instructions"] == {
+        "text": "Watch closely",
+        "doc": rich,
+        "placement": "before_video",
+    }

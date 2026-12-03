@@ -93,6 +93,7 @@ export function PreviewPane({ stickyTop }: { stickyTop: number }) {
             page
               ? {
                   text: page.text,
+                  doc: page.doc,
                   details: startDetails(page.details, {
                     questions: evaluate(draft, {}).visibleQuestions.length,
                     videoSeconds: training ? Object.keys(videos).map(() => null) : [],

@@ -1,17 +1,11 @@
 import { Input } from '@/components/ui/input'
 import { Switch } from '@/components/ui/switch'
-import { Textarea } from '@/components/ui/textarea'
 import { useBuilderStore } from '@/features/builder/store'
 import { Panel, SettingRow } from '@/features/settings/SettingsTab'
 import type { StartDetail, StartPage } from '@/features/survey-logic/types'
 
-import {
-  DETAIL_LABELS,
-  FORMATTING_HINT,
-  MAX_INSTRUCTIONS,
-  NEW_START_PAGE,
-  TRAINING_DETAILS,
-} from './constants'
+import { DETAIL_LABELS, EDITOR_HINT, NEW_START_PAGE, TRAINING_DETAILS } from './constants'
+import { RichTextEditor } from './RichTextEditor'
 
 /** Settings tab: the page shown before the first question. */
 export function StartPageSettings() {
@@ -41,29 +35,19 @@ export function StartPageSettings() {
       </div>
       {page?.enabled ? (
         <div className="mt-2 flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <label htmlFor="start-page-text" className="text-sm font-semibold">
-              Instructions
-            </label>
-            <Textarea
-              id="start-page-text"
-              rows={6}
-              maxLength={MAX_INSTRUCTIONS}
-              placeholder={
-                training
-                  ? 'For example: Watch each video to the end. Its questions appear afterwards.'
-                  : 'For example: Your answers help us plan next year. It takes about 5 minutes.'
-              }
-              value={page.text}
-              aria-describedby="start-page-hint"
-              onChange={(event) => {
-                set({ text: event.target.value })
-              }}
-            />
-            <p id="start-page-hint" className="m-0 text-xs text-muted-foreground">
-              {FORMATTING_HINT}
-            </p>
-          </div>
+          <RichTextEditor
+            label="Instructions"
+            value={{ text: page.text, doc: page.doc }}
+            placeholder={
+              training
+                ? 'For example: Watch each video to the end. Its questions appear afterwards.'
+                : 'For example: Your answers help us plan next year. It takes about 5 minutes.'
+            }
+            hint={EDITOR_HINT}
+            onChange={({ text, doc }) => {
+              set({ text, doc })
+            }}
+          />
 
           <fieldset>
             <legend className="mb-1 text-sm font-semibold">Details to show</legend>

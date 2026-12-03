@@ -215,6 +215,7 @@ function LiveSurvey({ survey, onReload }: { survey: RespondentSurvey; onReload: 
         page
           ? {
               text: page.text,
+              doc: page.doc,
               details: startDetails(page.details, {
                 questions: evaluate(content, {}).visibleQuestions.length,
                 videoSeconds: Object.values(survey.videos).map((v) => v.duration_seconds),

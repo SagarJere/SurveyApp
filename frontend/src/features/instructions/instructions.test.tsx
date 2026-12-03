@@ -221,7 +221,12 @@ describe('in the builder', () => {
     renderRoute(`/admin/surveys/${SURVEY_ID}/edit?tab=settings`, { user: TEST_USERS.hr })
 
     await user.click(await screen.findByRole('switch', { name: 'Show a start page' }))
-    await user.type(screen.getByLabelText('Instructions'), 'Takes **5 minutes**.')
+    const box = screen.getByRole('textbox', { name: 'Instructions' })
+    await user.click(box)
+    await user.keyboard('Takes 5 minutes.')
+    await user.keyboard('{Control>}a{/Control}')
+    await user.click(screen.getByRole('button', { name: 'Bold' }))
+    expect(screen.getByRole('button', { name: 'Bold' })).toHaveAttribute('aria-pressed', 'true')
     // Surveys only offer the details that apply to surveys.
     expect(screen.queryByRole('checkbox', { name: 'Pass mark' })).toBeNull()
     await user.click(screen.getByRole('checkbox', { name: 'About how long it takes' }))
@@ -231,7 +236,16 @@ describe('in the builder', () => {
       () => {
         expect(lastSavedDraft(saveDraft).settings.start_page).toEqual({
           enabled: true,
-          text: 'Takes **5 minutes**.',
+          text: 'Takes 5 minutes.',
+          doc: {
+            type: 'doc',
+            content: [
+              {
+                type: 'paragraph',
+                content: [{ type: 'text', text: 'Takes 5 minutes.', marks: [{ type: 'bold' }] }],
+              },
+            ],
+          },
           details: ['questions', 'videos', 'pass_mark', 'attempts', 'due_date'],
           require_ack: true,
           ack_label: 'I have read and understood the instructions',
@@ -261,12 +275,15 @@ describe('in the builder', () => {
       await screen.findByRole('button', { name: 'Add instructions to Your work setup' }),
     )
     const panel = screen.getByRole('group', { name: 'Instructions for Your work setup' })
-    await user.type(within(panel).getByLabelText('Instructions'), 'Watch closely.')
+    await user.click(
+      within(panel).getByRole('textbox', { name: 'Instructions for Your work setup' }),
+    )
+    await user.keyboard('Watch closely.')
     await user.click(within(panel).getByRole('radio', { name: /Before the questions/ }))
 
     await waitFor(
       () => {
-        expect(lastSavedDraft(saveDraft).sections[0]?.instructions).toEqual({
+        expect(lastSavedDraft(saveDraft).sections[0]?.instructions).toMatchObject({
           text: 'Watch closely.',
           placement: 'before_questions',
         })
@@ -321,5 +338,61 @@ describe('on the respondent page', () => {
     expect(
       await screen.findByRole('heading', { name: /What should you do first/ }),
     ).toBeInTheDocument()
+  })
+})
+
+describe('the rich-text editor', () => {
+  it('opens older instructions as formatted text and offers every formatting button', async () => {
+    const base = pulseDraft()
+    base.sections[0] = {
+      ...base.sections[0]!,
+      instructions: { text: 'Read **this**\n\n- One\n- Two', placement: 'before_video' },
+    }
+    // A new save time makes the builder load this draft, not one kept from a test before.
+    mockBuilderApi(base, { draft_updated_at: '2026-11-03T09:00:00.000000+00:00' })
+    renderRoute(`/admin/surveys/${SURVEY_ID}/edit`, { user: TEST_USERS.hr })
+
+    const box = await screen.findByRole('textbox', { name: 'Instructions for Your work setup' })
+    expect((await within(box).findByText('this')).tagName).toBe('STRONG')
+    expect(within(box).getAllByRole('listitem')).toHaveLength(2)
+    const toolbar = screen.getByRole('toolbar', { name: /formatting/ })
+    expect(
+      within(toolbar)
+        .getAllByRole('button')
+        .map((b) => b.getAttribute('aria-label')),
+    ).toEqual(['Bold', 'Italic', 'Underline', 'Heading', 'Bullet list', 'Numbered list', 'Link'])
+  })
+
+  it('only accepts http(s) links', async () => {
+    const user = userEvent.setup()
+    const base = pulseDraft()
+    base.sections[0] = {
+      ...base.sections[0]!,
+      instructions: { text: 'Policy', placement: 'before_video' },
+    }
+    const { saveDraft } = mockBuilderApi(base, {
+      draft_updated_at: '2026-11-03T10:00:00.000000+00:00',
+    })
+    renderRoute(`/admin/surveys/${SURVEY_ID}/edit`, { user: TEST_USERS.hr })
+
+    await user.click(
+      await screen.findByRole('textbox', { name: 'Instructions for Your work setup' }),
+    )
+    await user.keyboard('{Control>}a{/Control}')
+    await user.click(screen.getByRole('button', { name: 'Link' }))
+    const address = screen.getByLabelText('Link address')
+    await user.type(address, 'javascript:alert(1)')
+    expect(screen.getByText('Links must start with http:// or https://')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Apply' })).toBeDisabled()
+    await user.clear(address)
+    await user.type(address, 'https://intranet.example/policy{Enter}')
+
+    await waitFor(
+      () => {
+        const doc = lastSavedDraft(saveDraft).sections[0]?.instructions?.doc
+        expect(JSON.stringify(doc)).toContain('"href":"https://intranet.example/policy"')
+      },
+      { timeout: 3000 },
+    )
   })
 })

@@ -1,10 +1,10 @@
 import { FileTextIcon, PlusIcon, XIcon } from 'lucide-react'
 
-import { Textarea } from '@/components/ui/textarea'
 import { useBuilderStore } from '@/features/builder/store'
 import type { Section, SectionInstructions } from '@/features/survey-logic/types'
 
-import { FORMATTING_HINT, MAX_INSTRUCTIONS } from './constants'
+import { EDITOR_HINT } from './constants'
+import { RichTextEditor } from './RichTextEditor'
 
 const PLACEMENTS: { value: SectionInstructions['placement']; label: string }[] = [
   { value: 'before_video', label: 'Before the video' },
@@ -47,10 +47,10 @@ export function SectionInstructionsPanel({ section, label }: { section: Section;
       aria-label={`Instructions for ${label}`}
     >
       <div className="flex items-center justify-between gap-2">
-        <label htmlFor={id} className="flex items-center gap-2 font-semibold">
+        <p className="m-0 flex items-center gap-2 font-semibold">
           <FileTextIcon className="size-4.5 text-primary" aria-hidden="true" />
           Instructions
-        </label>
+        </p>
         <button
           type="button"
           className="grid size-9 place-items-center rounded-lg text-muted-foreground hover:bg-muted hover:text-foreground"
@@ -62,20 +62,16 @@ export function SectionInstructionsPanel({ section, label }: { section: Section;
           <XIcon className="size-4" aria-hidden="true" />
         </button>
       </div>
-      <Textarea
-        id={id}
-        rows={4}
-        maxLength={MAX_INSTRUCTIONS}
+      <RichTextEditor
+        label={`Instructions for ${label}`}
+        hideLabel
+        value={instructions}
         placeholder="For example: Watch for the three steps of the fire drill."
-        value={instructions.text}
-        aria-describedby={`${id}-hint`}
-        onChange={(event) => {
-          set({ text: event.target.value })
+        hint={EDITOR_HINT}
+        onChange={({ text, doc }) => {
+          set({ text, doc })
         }}
       />
-      <p id={`${id}-hint`} className="m-0 text-xs text-muted-foreground">
-        {FORMATTING_HINT}
-      </p>
       {section.video ? (
         <fieldset className="flex flex-wrap gap-x-4 gap-y-1.5">
           <legend className="mb-1 text-sm font-semibold">Show them</legend>

@@ -71,7 +71,7 @@ Who has elevated roles. Anyone not listed is an employee.
 | description | text | |
 | condition | jsonb | null or `{src, op, val}` (src = question key) |
 | video | jsonb | trainings only: null or the section's video (see Draft JSON shape) |
-| instructions | jsonb | null or `{text, placement}`: instructions shown in the section, `before_video` or `before_questions` |
+| instructions | jsonb | null or `{text, doc, placement}` (`doc`: the rich-text document, see 05-survey-builder.md): instructions shown in the section, `before_video` or `before_questions` |
 
 ### `survey_questions`
 | Column | Type | Notes |

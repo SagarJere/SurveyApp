@@ -7,7 +7,7 @@ import { CheckIcon, HomeIcon, Loader2Icon, LockIcon } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
-import { FormattedText } from '@/components/formatted-text'
+import { RichText } from '@/components/rich-text'
 import { Button } from '@/components/ui/button'
 import { answerProblem } from '@/features/survey-logic/answers'
 import { evaluate, isAnswered } from '@/features/survey-logic/conditions'
@@ -548,7 +548,12 @@ export function SurveyForm({
         aria-label={`Instructions: ${title}`}
         className="mt-4 rounded-xl border-l-4 border-(--survey-accent) bg-muted/60 px-4 py-3 text-sm"
       >
-        <FormattedText text={text.text} />
+        <RichText
+          doc={text.doc}
+          text={text.text}
+          // Below the section heading (or the question heading, one at a time).
+          headingLevel={layout === 'step' || !multiSection ? 2 : 3}
+        />
       </aside>
     ) : null
     const afterVideo = hasVideo && text?.placement === 'before_questions'

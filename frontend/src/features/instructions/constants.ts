@@ -3,8 +3,8 @@ import type { StartDetail, StartPage } from '@/features/survey-logic/types'
 /** Matches backend/app/schemas/draft.py MAX_INSTRUCTIONS_LENGTH. */
 export const MAX_INSTRUCTIONS = 5000
 
-export const FORMATTING_HINT =
-  'Leave a blank line between paragraphs. Start a line with "- " for a bullet. Put **two asterisks** around text to make it bold.'
+export const EDITOR_HINT =
+  'Select text and use the buttons above, or Ctrl+B, Ctrl+I and Ctrl+U. Links open in a new tab.'
 
 export const DETAIL_LABELS: Record<StartDetail, string> = {
   questions: 'Number of questions',

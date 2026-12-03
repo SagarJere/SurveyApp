@@ -280,7 +280,11 @@ def _instructions(value: dict[str, Any] | None) -> dict[str, Any] | None:
     """Section instructions worth publishing: empty text publishes nothing."""
     if not value or not str(value.get("text", "")).strip():
         return None
-    return {"text": value["text"].strip(), "placement": value.get("placement", "before_video")}
+    return {
+        "text": value["text"].strip(),
+        "doc": value.get("doc"),
+        "placement": value.get("placement", "before_video"),
+    }
 
 
 def _own_settings(question: dict[str, Any]) -> dict[str, Any]:

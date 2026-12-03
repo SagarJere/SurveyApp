@@ -14,6 +14,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator, model_valida
 
 from app.services.money import MAX_AMOUNT, Currency
 from app.services.numbers import MAX_NUMBER, MAX_UNIT_LENGTH
+from app.services.rich_text import RichTextError, clean_doc, plain_text
 
 ACCENT_COLOURS = ("#0E7A6A", "#2457A6", "#6447C2", "#B42F5B", "#9A5B00", "#3A7D2C")
 BACKGROUND_COLOURS = ("#E8EEF3", "#F2ECE3", "#E4EFEA", "#ECE7F6", "#1E2833", "#13302C")
@@ -155,11 +156,33 @@ MAX_INSTRUCTIONS_LENGTH = 5000
 InstructionsText = Annotated[str, Field(max_length=MAX_INSTRUCTIONS_LENGTH)]
 
 
-class SectionInstructions(_Model):
+class _RichText(_Model):
+    """Instructions written in the rich-text editor: `doc` is the editor's document (cleaned
+    by services.rich_text), `text` its plain words. Older instructions have text only, in
+    the light "- bullet / **bold**" format."""
+
+    text: InstructionsText = ""
+    doc: dict[str, Any] | None = None
+
+    @model_validator(mode="after")
+    def _clean_doc(self) -> "_RichText":
+        if self.doc is None:
+            return self
+        try:
+            self.doc = clean_doc(self.doc)
+        except RichTextError as error:
+            raise ValueError(str(error)) from error
+        self.text = plain_text(self.doc)
+        if len(self.text) > MAX_INSTRUCTIONS_LENGTH:
+            msg = f"Instructions can be up to {MAX_INSTRUCTIONS_LENGTH:,} characters"
+            raise ValueError(msg)
+        return self
+
+
+class SectionInstructions(_RichText):
     """Instructions shown in a section: before its video, or before its questions (once the
     video has ended). Sections without a video show them at the top."""
 
-    text: InstructionsText = ""
     placement: Literal["before_video", "before_questions"] = "before_video"
 
 
@@ -194,12 +217,11 @@ START_DETAILS: tuple[StartDetail, ...] = (
 )
 
 
-class StartPage(_Model):
+class StartPage(_RichText):
     """A page shown before the first question: instructions, details worked out from the
     survey (only those listed, and only when they apply), and an optional acknowledgement."""
 
     enabled: bool = False
-    text: InstructionsText = ""
     details: Annotated[list[StartDetail], Field(max_length=6)] = Field(
         default_factory=lambda: list(START_DETAILS)
     )

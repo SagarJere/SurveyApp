@@ -1,3 +1,5 @@
+import type { RichDoc } from '@/lib/rich-doc'
+
 /** The builder's draft document. Mirrors backend/app/schemas/draft.py (docs/03-data-model.md). */
 
 export type QuestionType =
@@ -99,7 +101,10 @@ export interface SectionVideo {
 
 /** Instructions in a section: before its video, or before its questions (after the video). */
 export interface SectionInstructions {
+  /** Plain words (older instructions: "- bullets" and **bold**). */
   text: string
+  /** The rich-text editor's document; the server keeps only the allowed formatting. */
+  doc?: RichDoc | null
   placement: 'before_video' | 'before_questions'
 }
 
@@ -118,8 +123,10 @@ export type StartDetail = 'questions' | 'time' | 'videos' | 'pass_mark' | 'attem
 /** A page before the first question: instructions, details and an optional confirmation. */
 export interface StartPage {
   enabled: boolean
-  /** Light formatting: paragraphs, "- " bullets, **bold**. */
+  /** Plain words (older instructions: "- bullets" and **bold**). */
   text: string
+  /** The rich-text editor's document; the server keeps only the allowed formatting. */
+  doc?: RichDoc | null
   /** Details worked out from the survey; each shows only when it applies. */
   details: StartDetail[]
   /** Tick "I have read…" before Start; recorded on the server. */

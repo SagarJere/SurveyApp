@@ -1,12 +1,15 @@
 import { ArrowRightIcon, CheckCircle2Icon, Loader2Icon } from 'lucide-react'
 import { useState } from 'react'
 
-import { FormattedText } from '@/components/formatted-text'
+import { RichText } from '@/components/rich-text'
 import { Button } from '@/components/ui/button'
+import type { RichDoc } from '@/lib/rich-doc'
 
 /** The start page as the form receives it: details are already worked out as text. */
 export interface FormStartPage {
   text: string
+  /** The rich-text editor's document (older start pages have text only). */
+  doc?: RichDoc | null
   /** e.g. "6 questions", "About 15 minutes", "Pass mark 80%". */
   details: string[]
   requireAck: boolean
@@ -47,7 +50,7 @@ export function StartScreen({ page, onStart }: { page: FormStartPage; onStart: (
   return (
     <div className="flex flex-col gap-5 px-6 py-6 @max-[640px]:px-4.5">
       <h2 className="m-0 font-heading text-xl font-semibold">Before you start</h2>
-      {page.text.trim() ? <FormattedText text={page.text} /> : null}
+      {page.text.trim() ? <RichText doc={page.doc} text={page.text} headingLevel={3} /> : null}
       {page.details.length ? (
         <ul
           aria-label="Details"
