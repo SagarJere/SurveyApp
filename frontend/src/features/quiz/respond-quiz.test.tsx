@@ -291,11 +291,10 @@ describe('must answer correctly to continue (taking a training)', () => {
     renderRoute(`/s/${SURVEY_ID}`, { user: TEST_USERS.employee })
 
     await user.click(await screen.findByRole('radio', { name: 'Run' }))
-    await user.click(screen.getByRole('button', { name: 'Check answer' }))
+    // Checked as soon as it's picked: no button to press.
     expect(await screen.findByText('Not quite, try again.')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Submit response' })).toBeDisabled()
     await user.click(screen.getByRole('radio', { name: 'Raise the alarm' }))
-    await user.click(screen.getByRole('button', { name: 'Check answer' }))
 
     expect(await screen.findByText('Correct')).toBeInTheDocument()
     expect(check).toHaveBeenNthCalledWith(1, SURVEY_ID, 'q1', 'b')

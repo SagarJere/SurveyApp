@@ -94,6 +94,8 @@ export interface FormVideo {
 
 const AUTO_NEXT_MS = 350
 const AUTO_NEXT_TYPES = new Set(['single', 'dropdown', 'rating'])
+/** Checkpoint questions checked the moment an option is picked (others: on Next or Submit). */
+const CHECK_ON_PICK = new Set(['single', 'dropdown'])
 
 interface Group {
   section: Section
@@ -219,9 +221,24 @@ export function SurveyForm({
   const firstGate = visible.findIndex((q) => !gateOpen(q))
   const afterGate = (q: Question) => firstGate !== -1 && visible.indexOf(q) > firstGate
   const gateWaiting = firstGate !== -1
+  /**
+   * Answered but not checked yet (or the check failed): Next and Submit stay enabled, and
+   * pressing them checks it first. Single choice and dropdown are checked as soon as picked.
+   */
+  const gatePending = (q: Question) => {
+    const state = gateState(q)
+    return (
+      isGate(q) &&
+      (state === 'idle' || state === 'failed') &&
+      answerProblem(q, answers[q.key]) === null &&
+      isAnswered(answers[q.key])
+    )
+  }
+  /** What disables Next and Submit: like `blocking`, except a check that can run on click. */
+  const holds = (q: Question) => blocking(q) && !gatePending(q)
   const lockedCount = visible.filter((q) => locked(q.section_key)).length
   const firstBlocked = visible.findIndex(blocking)
-  const anyBlocked = firstBlocked !== -1
+  const anyBlocked = visible.some(holds)
 
   const lastIndex = layout === 'section' ? groups.length - 1 : visible.length - 1
   const current = Math.max(0, Math.min(position, Math.max(lastIndex, 0)))
@@ -281,6 +298,17 @@ export function SurveyForm({
     // Questions this answer revealed fade in briefly.
     const nowVisible = evaluate(survey, next).visibleQuestions
     setRevealed(new Set(nowVisible.filter((key) => !visibleKeys.has(key))))
+    if (isGate(question) && CHECK_ON_PICK.has(question.type) && isAnswered(value)) {
+      // Checked as soon as it's picked; with "move on automatically", a right answer moves on.
+      cancelAutoNext()
+      const index = visible.indexOf(question)
+      void runCheck(question, value).then((right) => {
+        if (right && layout === 'step' && settings.auto_next && index < visible.length - 1) {
+          scheduleAutoNext(index + 1)
+        }
+      })
+      return
+    }
     if (layout === 'step' && settings.auto_next && AUTO_NEXT_TYPES.has(question.type)) {
       const index = visible.indexOf(question)
       const stillVisible = evaluate(survey, next).visibleQuestions
@@ -318,6 +346,12 @@ export function SurveyForm({
 
   const submit = async () => {
     if (anyBlocked || submitting) return
+    // Unchecked checkpoints are checked first. If that opens questions they haven't seen
+    // yet (all on one page), stop there so they can answer them.
+    const opensMore = firstGate !== -1 && firstGate < visible.length - 1
+    if (firstGate !== -1) {
+      if (!(await passGates(visible)) || opensMore) return
+    }
     setSubmitting(true)
     try {
       const outcome = await onSubmit(visibility.keptAnswers)
@@ -334,9 +368,9 @@ export function SurveyForm({
     }
   }
 
-  const runCheck = async (question: Question) => {
-    if (!checkAnswer) return
-    const value = answers[question.key]
+  /** Check a checkpoint's answer; true when it's right. */
+  const runCheck = async (question: Question, value: unknown = answers[question.key]) => {
+    if (!checkAnswer) return true
     const stamp = stampOf(value)
     setChecks((current) => ({ ...current, [question.key]: { stamp, correct: null } }))
     let verdict: Check
@@ -349,6 +383,19 @@ export function SurveyForm({
     setChecks((current) =>
       current[question.key]?.stamp === stamp ? { ...current, [question.key]: verdict } : current,
     )
+    return verdict.correct === true
+  }
+
+  /** Before moving on: check these questions' checkpoints in order; false at the first miss. */
+  const passGates = async (questions: Question[]) => {
+    for (const question of questions) {
+      if (gateOpen(question)) continue
+      if (!gatePending(question) || !(await runCheck(question))) {
+        document.getElementById(`q-title-${question.key}`)?.focus({ preventScroll: false })
+        return false
+      }
+    }
+    return true
   }
 
   const block = (question: Question, options: { large?: boolean; focus?: boolean } = {}) =>
@@ -357,13 +404,17 @@ export function SurveyForm({
       <div
         key={question.key}
         className={options.large ? undefined : 'border-b pb-5 last:border-b-0'}
+        onBlur={(event) => {
+          // All on one page has no Next: checkboxes and numbers are checked on moving on.
+          const leaving = !event.currentTarget.contains(event.relatedTarget)
+          if (layout === 'all' && leaving && gatePending(question)) void runCheck(question)
+        }}
       >
         {questionBlock(question, { ...options, extraClass: 'border-b-0 pb-3' })}
         <GateCheck
           state={gateState(question)}
-          answered={isAnswered(answers[question.key])}
-          hasMore={visible.indexOf(question) < visible.length - 1}
-          onCheck={() => void runCheck(question)}
+          checkedOnPick={CHECK_ON_PICK.has(question.type)}
+          layout={layout}
         />
       </div>
     ) : (
@@ -495,7 +546,7 @@ export function SurveyForm({
     </Button>
   )
   if (layout === 'all') {
-    const missing = visible.filter(blocking).length
+    const missing = visible.filter(holds).length
     progress = visible.length ? answeredCount / visible.length : 0
     progressLabel = `${String(answeredCount)} of ${String(visible.length)} answered`
     // Sections that start after an unanswered checkpoint aren't shown yet.
@@ -528,7 +579,7 @@ export function SurveyForm({
   } else if (layout === 'section') {
     const group = groups[current]
     const onPage = group?.questions ?? []
-    const missingOnPage = onPage.filter(blocking).length
+    const missingOnPage = onPage.filter(holds).length
     const pageFraction = onPage.length
       ? onPage.filter((q) => isAnswered(answers[q.key])).length / onPage.length
       : 0
@@ -578,7 +629,11 @@ export function SurveyForm({
           <NextButton
             disabled={missingOnPage > 0}
             onClick={() => {
-              go(current + 1, 'forward')
+              // A right answer that opens more of this page stays here so they can answer it.
+              const opensMore = onPage.some(afterGate)
+              void passGates(onPage).then((ok) => {
+                if (ok && !opensMore) go(current + 1, 'forward')
+              })
             }}
           />
         )}
@@ -586,7 +641,7 @@ export function SurveyForm({
     )
   } else {
     const question = visible[current]
-    const stuck = question ? blocking(question) : false
+    const stuck = question ? holds(question) : false
     // The video sits on the step of its section's first question; the question waits for it.
     const firstOfSection =
       question !== undefined &&
@@ -643,7 +698,10 @@ export function SurveyForm({
           <NextButton
             disabled={stuck}
             onClick={() => {
-              go(current + 1, 'forward')
+              if (!question) return
+              void passGates([question]).then((ok) => {
+                if (ok) go(current + 1, 'forward')
+              })
             }}
           />
         )}

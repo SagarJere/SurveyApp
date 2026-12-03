@@ -78,9 +78,10 @@ export function AnswerKeyEditor({ question, number }: { question: Question; numb
             }}
           />
           <p id={id('gate-note')} className="text-xs text-muted-foreground">
-            They check their answer and try again until it&apos;s right; the questions after it stay
-            closed until then. The correct answer is never shown, and the final answer scores full
-            points.
+            A wrong answer shows “Not quite, try again” and the questions after it stay closed until
+            it&apos;s right. Single choice and dropdown are checked as soon as they pick; checkboxes
+            and numbers when they press Next. The correct answer is never shown, and the final
+            answer scores full points.
           </p>
         </div>
       ) : null}
