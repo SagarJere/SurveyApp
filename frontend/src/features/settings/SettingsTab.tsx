@@ -2,6 +2,7 @@ import type { ReactNode } from 'react'
 
 import { Switch } from '@/components/ui/switch'
 import { useBuilderStore } from '@/features/builder/store'
+import { StartPageSettings } from '@/features/instructions/StartPageSettings'
 import type { Layout, SurveySettings } from '@/features/survey-logic/types'
 import { cn } from '@/lib/utils'
 
@@ -121,6 +122,7 @@ export function SettingsTab() {
 
   return (
     <>
+      <StartPageSettings />
       <Panel title="Layout" description="How employees move through the questions.">
         <div role="radiogroup" aria-label="Layout" className="mt-3 grid gap-2.5 sm:grid-cols-3">
           {LAYOUTS.map((option) => (

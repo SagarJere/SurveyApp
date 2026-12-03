@@ -704,3 +704,57 @@ async def test_submit_needs_those_answers_to_be_right_and_scores_them_in_full(
     }
     # The checkpoints were right (2 + 1 points); the checkbox question was wrong.
     assert (accepted["points"], accepted["max_points"]) == (3, 4)
+
+
+# --- start page and section instructions ------------------------------------------------------
+
+
+async def test_start_page_acknowledgement_is_recorded_and_needed_to_submit(
+    client: AsyncClient, engine: AsyncEngine, hr: Headers, person: Callable[[str], Headers]
+) -> None:
+    draft = quiz_draft()
+    draft["settings"]["start_page"] = {
+        "enabled": True,
+        "text": "Watch each video fully.\n\n- Take notes\n- Ask HR if unsure",
+        "details": ["questions", "pass_mark"],
+        "require_ack": True,
+        "ack_label": "I have read the instructions",
+    }
+    draft["sections"][0]["instructions"] = {
+        "text": "  Answer from the video.  ",
+        "placement": "before_questions",
+    }
+    survey_id = await training(client, hr, draft)
+    assert (await client.post(f"/api/surveys/{survey_id}/publish", headers=hr)).status_code == 200
+    who = person("W1")
+
+    before = (await client.get(f"/api/respond/{survey_id}", headers=who)).json()
+    refused = await submit(client, who, survey_id, ALL_RIGHT)
+    first = await client.post(f"/api/respond/{survey_id}/acknowledge", headers=who)
+    again = await client.post(f"/api/respond/{survey_id}/acknowledge", headers=who)
+    after = (await client.get(f"/api/respond/{survey_id}", headers=who)).json()
+    accepted = await submit(client, who, survey_id, ALL_RIGHT)
+    report = (await client.get(f"/api/surveys/{survey_id}/results/completion", headers=hr)).json()
+
+    assert before["settings"]["start_page"]["require_ack"] is True
+    assert before["sections"][0]["instructions"] == {
+        "text": "Answer from the video.",
+        "placement": "before_questions",
+    }
+    assert before["participation"]["acknowledged_at"] is None
+    assert refused.status_code == 409
+    assert refused.json()["error"]["code"] == "NOT_ACKNOWLEDGED"
+    assert first.status_code == 200
+    assert again.json()["acknowledged_at"] == first.json()["acknowledged_at"]  # first time counts
+    assert after["participation"]["acknowledged_at"] == first.json()["acknowledged_at"]
+    assert accepted.status_code == 200, accepted.text
+    [row] = report["rows"]
+    assert row["acknowledged_at"] == first.json()["acknowledged_at"]
+
+
+async def test_acknowledging_needs_a_start_page_that_asks_for_it(
+    client: AsyncClient, engine: AsyncEngine, hr: Headers, person: Callable[[str], Headers]
+) -> None:
+    survey_id = await published(client, hr)
+    response = await client.post(f"/api/respond/{survey_id}/acknowledge", headers=person("W1"))
+    assert response.status_code == 404

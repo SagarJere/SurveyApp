@@ -7,6 +7,7 @@ import { CheckIcon, HomeIcon, Loader2Icon, LockIcon } from 'lucide-react'
 import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
+import { FormattedText } from '@/components/formatted-text'
 import { Button } from '@/components/ui/button'
 import { answerProblem } from '@/features/survey-logic/answers'
 import { evaluate, isAnswered } from '@/features/survey-logic/conditions'
@@ -18,6 +19,7 @@ import { VideoPlayer } from '@/features/video/VideoPlayer'
 import { quizKey } from '@/features/quiz/scoring'
 
 import { GateCheck, type GateState } from './GateCheck'
+import { StartScreen, type FormStartPage } from './StartScreen'
 import { Navigator } from './Navigator'
 import { QuestionBlock } from './QuestionBlock'
 import { SurveyCover, SurveyStage } from './theme'
@@ -74,6 +76,10 @@ interface SurveyFormProps {
    * training, the draft's answer key in Preview). Without it, no question is a checkpoint.
    */
   checkAnswer?: (questionKey: string, answer: unknown) => Promise<boolean> | boolean
+  /** A page before the first question (instructions, details, an optional confirmation). */
+  startPage?: FormStartPage | null
+  /** Skip the start page at first (they've started before); it stays one click away. */
+  initiallyStarted?: boolean
 }
 
 /** The answer last checked for a "must answer correctly" question, and the verdict. */
@@ -143,6 +149,8 @@ export function SurveyForm({
   intro,
   doneScreen,
   checkAnswer,
+  startPage,
+  initiallyStarted = false,
 }: SurveyFormProps) {
   const { settings, theme } = survey
   const layout = settings.layout
@@ -168,6 +176,7 @@ export function SurveyForm({
       ),
   )
   const [checks, setChecks] = useState<Record<string, Check>>({})
+  const [started, setStarted] = useState(() => !startPage || initiallyStarted)
   // Set by Next/Back; the next heading to mount takes focus (see focusOnMount).
   const pendingFocus = useRef(false)
   const topRef = useRef<HTMLDivElement>(null)
@@ -530,6 +539,28 @@ export function SurveyForm({
   // --- progress and footer state, per layout ------------------------------------------------
   const answeredCount = visible.filter((q) => isAnswered(answers[q.key])).length
   let progress = 0
+  /** Section instructions, placed before the video or before the questions. */
+  const sectionTop = (sectionKey: string, title: string, questionCount: number) => {
+    const text = survey.sections.find((s) => s.key === sectionKey)?.instructions
+    const hasVideo = videos?.[sectionKey] !== undefined
+    const note = text?.text.trim() ? (
+      <aside
+        aria-label={`Instructions: ${title}`}
+        className="mt-4 rounded-xl border-l-4 border-(--survey-accent) bg-muted/60 px-4 py-3 text-sm"
+      >
+        <FormattedText text={text.text} />
+      </aside>
+    ) : null
+    const afterVideo = hasVideo && text?.placement === 'before_questions'
+    return (
+      <>
+        {afterVideo ? null : note}
+        {videoBlock(sectionKey, title, questionCount)}
+        {afterVideo && !locked(sectionKey) ? note : null}
+      </>
+    )
+  }
+
   let progressLabel = ''
   let body: React.ReactNode
   let footer: React.ReactNode
@@ -556,7 +587,7 @@ export function SurveyForm({
     body = shownGroups.map((group, index) => (
       <div key={group.section.key}>
         {multiSection ? sectionHeader(group, index, groups.length) : null}
-        {videoBlock(group.section.key, sectionName(group.section.key), group.questions.length)}
+        {sectionTop(group.section.key, sectionName(group.section.key), group.questions.length)}
         {locked(group.section.key)
           ? null
           : group.questions.filter((q) => !afterGate(q)).map((q) => block(q))}
@@ -598,7 +629,7 @@ export function SurveyForm({
         }
       >
         {multiSection ? sectionHeader(group, current, groups.length, true) : null}
-        {videoBlock(group.section.key, sectionName(group.section.key), onPage.length)}
+        {sectionTop(group.section.key, sectionName(group.section.key), onPage.length)}
         {locked(group.section.key)
           ? null
           : onPage
@@ -665,7 +696,7 @@ export function SurveyForm({
           </p>
         ) : null}
         {firstOfSection
-          ? videoBlock(
+          ? sectionTop(
               question.section_key,
               sectionName(question.section_key),
               visible.filter((q) => q.section_key === question.section_key).length,
@@ -758,6 +789,23 @@ export function SurveyForm({
         homeLink={homeLink}
       />
     )
+  ) : !started && startPage ? (
+    <>
+      <SurveyCover
+        theme={theme}
+        assets={assets}
+        title={survey.title}
+        description={survey.description}
+      />
+      {/* The start page's own details replace the intro line here. */}
+      <StartScreen
+        page={startPage}
+        onStart={() => {
+          setStarted(true)
+          topRef.current?.scrollIntoView({ block: 'start' })
+        }}
+      />
+    </>
   ) : (
     <>
       <SurveyCover
@@ -766,8 +814,21 @@ export function SurveyForm({
         title={survey.title}
         description={survey.description}
       />
-      {intro ? (
-        <div className="border-b bg-muted/40 px-6 py-3 text-sm @max-[640px]:px-4.5">{intro}</div>
+      {intro || startPage ? (
+        <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1 border-b bg-muted/40 px-6 py-2.5 text-sm @max-[640px]:px-4.5">
+          <span>{intro}</span>
+          {startPage ? (
+            <button
+              type="button"
+              className="min-h-9 rounded-md px-1 font-semibold text-(--survey-accent) underline-offset-2 hover:underline dark:brightness-150"
+              onClick={() => {
+                setStarted(false)
+              }}
+            >
+              View instructions
+            </button>
+          ) : null}
+        </div>
       ) : null}
       <div
         className="sticky z-10 flex items-center gap-3 border-b bg-card px-6 py-2.5 text-[13px] text-muted-foreground @max-[640px]:px-4.5"

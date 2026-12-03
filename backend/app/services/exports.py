@@ -492,6 +492,7 @@ COMPLETION_HEADER = [
     "Attempts",
     "Completed",
     "Late",
+    "Acknowledged",
 ]
 
 
@@ -513,11 +514,13 @@ def _completion_sheet(sheet: Any, data: dict[str, Any]) -> None:
                 row["attempts"],
                 row["completed_at"],
                 "Late" if row["late"] else "",
+                row["acknowledged_at"],
             ]
         )
         sheet.cell(row=sheet.max_row, column=6).number_format = "0%"
         sheet.cell(row=sheet.max_row, column=8).number_format = "dd mmm yyyy hh:mm"
-    for column, width in zip("ABCDEFGHI", (14, 26, 20, 16, 14, 12, 10, 20, 8), strict=True):
+        sheet.cell(row=sheet.max_row, column=10).number_format = "dd mmm yyyy hh:mm"
+    for column, width in zip("ABCDEFGHIJ", (14, 26, 20, 16, 14, 12, 10, 20, 8, 20), strict=True):
         sheet.column_dimensions[column].width = width
     _as_table(sheet, "Completion", len(COMPLETION_HEADER))
 

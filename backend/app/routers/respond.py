@@ -13,6 +13,7 @@ from app.db import SessionDep
 from app.errors import AppError, ErrorResponse
 from app.models import ThemeAsset, VideoAsset
 from app.schemas.respond import (
+    Acknowledged,
     AnswerCheckIn,
     AnswerCheckOut,
     AnswersBody,
@@ -182,6 +183,7 @@ async def get_survey(
             can_edit=view.can_edit,
             can_respond_again=view.can_respond_again,
             draft_updated=view.draft_updated,
+            acknowledged_at=view.acknowledged_at,
         ),
     )
 
@@ -284,3 +286,17 @@ async def check_answer(
         session, settings, user, survey_id, question_key=str(body.question_key), raw=body.answer
     )
     return AnswerCheckOut(correct=correct)
+
+
+@router.post(
+    "/respond/{survey_id}/acknowledge",
+    response_model=Acknowledged,
+    responses={**_ERRORS, status.HTTP_404_NOT_FOUND: {"model": ErrorResponse}},
+    summary="Confirm the start page's instructions (recorded the first time)",
+)
+async def acknowledge(
+    survey_id: UUID, request: Request, user: CurrentUser, session: SessionDep
+) -> Acknowledged:
+    settings: Settings = request.app.state.settings
+    when = await service.acknowledge(session, settings, user, survey_id)
+    return Acknowledged(acknowledged_at=when)

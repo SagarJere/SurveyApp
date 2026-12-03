@@ -176,6 +176,7 @@ async def test_the_survey_content_and_theme_links(
         "can_edit": False,
         "can_respond_again": False,
         "draft_updated": False,
+        "acknowledged_at": None,
     }
 
 

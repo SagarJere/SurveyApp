@@ -110,6 +110,7 @@ async def load_version(session: AsyncSession, version_id: uuid.UUID) -> VersionC
                 "description": s.description,
                 "condition": s.condition,
                 "video": s.video,
+                "instructions": s.instructions,
             }
             for s in sections
         ],

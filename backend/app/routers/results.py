@@ -224,6 +224,9 @@ async def _completion_data(scope: service.Scope, session: SessionDep) -> list[di
             "completed_at": row.completed_at.astimezone(zone).replace(tzinfo=None)
             if row.completed_at
             else None,
+            "acknowledged_at": row.acknowledged_at.astimezone(zone).replace(tzinfo=None)
+            if row.acknowledged_at
+            else None,
         }
         for row in await training_service.completion_rows(session, scope)
     ]

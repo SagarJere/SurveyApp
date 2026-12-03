@@ -151,12 +151,25 @@ class SectionVideo(_Model):
         return self
 
 
+MAX_INSTRUCTIONS_LENGTH = 5000
+InstructionsText = Annotated[str, Field(max_length=MAX_INSTRUCTIONS_LENGTH)]
+
+
+class SectionInstructions(_Model):
+    """Instructions shown in a section: before its video, or before its questions (once the
+    video has ended). Sections without a video show them at the top."""
+
+    text: InstructionsText = ""
+    placement: Literal["before_video", "before_questions"] = "before_video"
+
+
 class Section(_Model):
     key: UUID
     title: ShortText = ""
     description: Text = ""
     condition: Condition | None = None
     video: SectionVideo | None = None
+    instructions: SectionInstructions | None = None
 
 
 class QuizSettings(_Model):
@@ -170,6 +183,30 @@ class QuizSettings(_Model):
     max_attempts: Annotated[int, Field(ge=2, le=10)] = 3
 
 
+StartDetail = Literal["questions", "time", "videos", "pass_mark", "attempts", "due_date"]
+START_DETAILS: tuple[StartDetail, ...] = (
+    "questions",
+    "time",
+    "videos",
+    "pass_mark",
+    "attempts",
+    "due_date",
+)
+
+
+class StartPage(_Model):
+    """A page shown before the first question: instructions, details worked out from the
+    survey (only those listed, and only when they apply), and an optional acknowledgement."""
+
+    enabled: bool = False
+    text: InstructionsText = ""
+    details: Annotated[list[StartDetail], Field(max_length=6)] = Field(
+        default_factory=lambda: list(START_DETAILS)
+    )
+    require_ack: bool = False
+    ack_label: Annotated[str, Field(max_length=200)] = "I have read and understood the instructions"
+
+
 class Settings(_Model):
     layout: Literal["all", "section", "step"] = "step"
     show_navigator: bool = True
@@ -180,6 +217,7 @@ class Settings(_Model):
     opens_at: date | None = None
     closes_at: date | None = None
     due_date: date | None = None  # trainings only
+    start_page: StartPage | None = None
     quiz: QuizSettings | None = None  # trainings only
 
 

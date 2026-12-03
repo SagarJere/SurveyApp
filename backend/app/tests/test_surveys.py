@@ -139,8 +139,10 @@ async def test_reload_restores_the_whole_sample_survey(
     # Training-only fields are filled in as empty: section videos, answer keys, quiz settings.
     expected = {
         **PULSE,
-        "settings": {**PULSE["settings"], "due_date": None, "quiz": None},
-        "sections": [{**section, "video": None} for section in PULSE["sections"]],
+        "settings": {**PULSE["settings"], "due_date": None, "quiz": None, "start_page": None},
+        "sections": [
+            {**section, "video": None, "instructions": None} for section in PULSE["sections"]
+        ],
         "questions": [{**question, "quiz": None} for question in PULSE["questions"]],
     }
     assert reloaded["draft"] == expected

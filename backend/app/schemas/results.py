@@ -245,6 +245,7 @@ class CompletionPerson(BaseModel):
     attempts: int
     completed_at: datetime | None
     late: bool
+    acknowledged_at: datetime | None = None
 
 
 class CompletionReport(BaseModel):

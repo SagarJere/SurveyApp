@@ -13,12 +13,15 @@ import { toast } from 'sonner'
 import { EmptyState } from '@/components/empty-state'
 import { PageLoader } from '@/components/page-loader'
 import { Button } from '@/components/ui/button'
+import { startDetails } from '@/features/instructions/details'
 import { ScoreScreen } from '@/features/quiz/ScoreScreen'
+import { evaluate } from '@/features/survey-logic/conditions'
 import { fixedAttempts, introText } from '@/features/quiz/training-rules'
 import { usePageTitle } from '@/hooks/use-page-title'
 import { ApiError } from '@/lib/api'
 
 import {
+  acknowledgeInstructions,
   checkAnswer as checkTrainingAnswer,
   getRespondentSurvey,
   respondKeys,
@@ -119,6 +122,13 @@ function LiveSurvey({ survey, onReload }: { survey: RespondentSurvey; onReload: 
   const autosave = useDraftAutosave(survey.survey_id, !locked)
   const training = survey.kind === 'training' ? survey.training : null
   const [result, setResult] = useState<AttemptResult | null>(training?.last_result ?? null)
+  const page = survey.settings.start_page?.enabled ? survey.settings.start_page : null
+  const [acknowledged, setAcknowledged] = useState(Boolean(participation.acknowledged_at))
+  // Seen once they've started, unless it still needs their confirmation.
+  const [startedBefore] = useState(
+    participation.status !== 'not_started' &&
+      !(page?.require_ack && !participation.acknowledged_at),
+  )
 
   useEffect(() => {
     if (participation.draft_updated) {
@@ -163,7 +173,7 @@ function LiveSurvey({ survey, onReload }: { survey: RespondentSurvey; onReload: 
           ),
         }
       }
-      if (error.code === 'NO_ATTEMPTS_LEFT') {
+      if (error.code === 'NOT_ACKNOWLEDGED' || error.code === 'NO_ATTEMPTS_LEFT') {
         toast.error(error.message)
         onReload()
         return undefined
@@ -201,6 +211,29 @@ function LiveSurvey({ survey, onReload }: { survey: RespondentSurvey; onReload: 
           })
       }}
       onSubmit={submit}
+      startPage={
+        page
+          ? {
+              text: page.text,
+              details: startDetails(page.details, {
+                questions: evaluate(content, {}).visibleQuestions.length,
+                videoSeconds: Object.values(survey.videos).map((v) => v.duration_seconds),
+                passMark: training?.pass_mark ?? null,
+                retakes: training?.retakes ?? null,
+                maxAttempts: training?.max_attempts ?? 1,
+                dueDate: survey.settings.due_date ?? null,
+              }),
+              requireAck: page.require_ack,
+              ackLabel: page.ack_label,
+              acknowledged,
+              onAcknowledge: async () => {
+                await acknowledgeInstructions(survey.survey_id)
+                setAcknowledged(true)
+              },
+            }
+          : null
+      }
+      initiallyStarted={startedBefore}
       checkAnswer={
         training
           ? (questionKey, answer) => checkTrainingAnswer(survey.survey_id, questionKey, answer)

@@ -97,6 +97,12 @@ export interface SectionVideo {
   pause_when_away?: boolean
 }
 
+/** Instructions in a section: before its video, or before its questions (after the video). */
+export interface SectionInstructions {
+  text: string
+  placement: 'before_video' | 'before_questions'
+}
+
 export interface Section {
   key: string
   title: string
@@ -104,6 +110,21 @@ export interface Section {
   condition: Condition | null
   /** Trainings only. */
   video?: SectionVideo | null
+  instructions?: SectionInstructions | null
+}
+
+export type StartDetail = 'questions' | 'time' | 'videos' | 'pass_mark' | 'attempts' | 'due_date'
+
+/** A page before the first question: instructions, details and an optional confirmation. */
+export interface StartPage {
+  enabled: boolean
+  /** Light formatting: paragraphs, "- " bullets, **bold**. */
+  text: string
+  /** Details worked out from the survey; each shows only when it applies. */
+  details: StartDetail[]
+  /** Tick "I have read…" before Start; recorded on the server. */
+  require_ack: boolean
+  ack_label: string
 }
 
 export interface SurveySettings {
@@ -119,6 +140,7 @@ export interface SurveySettings {
   due_date?: string | null
   /** Trainings only. */
   quiz?: QuizSettings | null
+  start_page?: StartPage | null
 }
 
 export interface Theme {

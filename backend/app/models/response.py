@@ -103,6 +103,8 @@ class SurveyParticipation(Base):
     best_score: Mapped[int | None] = mapped_column(Integer)
     passed: Mapped[bool | None] = mapped_column(Boolean)
     passed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    # When they ticked the start page's "I have read the instructions" (first time only).
+    acknowledged_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class ResponseAnswer(Base):

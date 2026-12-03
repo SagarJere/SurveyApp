@@ -2,7 +2,9 @@ import { RotateCcwIcon, SmartphoneIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { startDetails } from '@/features/instructions/details'
 import { isCorrect, quizKey } from '@/features/quiz/scoring'
+import { evaluate } from '@/features/survey-logic/conditions'
 import { ScoreScreen } from '@/features/quiz/ScoreScreen'
 import {
   DEFAULT_QUIZ,
@@ -41,6 +43,7 @@ export function PreviewPane({ stickyTop }: { stickyTop: number }) {
     setResult(null)
   }
   const quiz = draft.settings.quiz ?? DEFAULT_QUIZ
+  const page = draft.settings.start_page?.enabled ? draft.settings.start_page : null
 
   return (
     <>
@@ -86,6 +89,25 @@ export function PreviewPane({ stickyTop }: { stickyTop: number }) {
             return undefined
           }}
           onReset={reset}
+          startPage={
+            page
+              ? {
+                  text: page.text,
+                  details: startDetails(page.details, {
+                    questions: evaluate(draft, {}).visibleQuestions.length,
+                    videoSeconds: training ? Object.keys(videos).map(() => null) : [],
+                    passMark: training && quiz.show_pass_mark ? quiz.pass_mark : null,
+                    retakes: training ? quiz.retakes : null,
+                    maxAttempts: quiz.max_attempts,
+                    dueDate: training ? (draft.settings.due_date ?? null) : null,
+                  }),
+                  requireAck: page.require_ack,
+                  ackLabel: page.ack_label,
+                  // Preview records nothing.
+                  acknowledged: false,
+                }
+              : null
+          }
           checkAnswer={
             training
               ? (questionKey, answer) => {

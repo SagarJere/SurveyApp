@@ -76,6 +76,7 @@ export interface CompletionPerson {
   attempts: number
   completed_at: string | null
   late: boolean
+  acknowledged_at?: string | null
 }
 
 export interface CompletionReport {

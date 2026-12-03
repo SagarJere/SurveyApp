@@ -66,6 +66,8 @@ class VersionSection(Base):
     condition: Mapped[dict[str, Any] | None] = mapped_column(NullableJSONB)
     # Trainings: the section's video (docs/03-data-model.md, "Training additions"), or null.
     video: Mapped[dict[str, Any] | None] = mapped_column(NullableJSONB)
+    # Instructions in the section ({text, placement}), or null.
+    instructions: Mapped[dict[str, Any] | None] = mapped_column(NullableJSONB)
 
 
 class VersionQuestion(Base):

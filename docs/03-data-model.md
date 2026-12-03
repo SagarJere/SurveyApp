@@ -71,6 +71,7 @@ Who has elevated roles. Anyone not listed is an employee.
 | description | text | |
 | condition | jsonb | null or `{src, op, val}` (src = question key) |
 | video | jsonb | trainings only: null or the section's video (see Draft JSON shape) |
+| instructions | jsonb | null or `{text, placement}`: instructions shown in the section, `before_video` or `before_questions` |
 
 ### `survey_questions`
 | Column | Type | Notes |
@@ -138,6 +139,7 @@ One row per employee per survey. Enforces one response per person, even when ano
 | best_score | int | trainings: best score in %, null before the first attempt |
 | passed | boolean | trainings: null before the first attempt or when there's no pass mark |
 | passed_at | timestamptz | trainings: when they first passed |
+| acknowledged_at | timestamptz | when they confirmed the start page's instructions (first time), if it asks for that |
 
 ### `survey_responses`
 | Column | Type | Notes |

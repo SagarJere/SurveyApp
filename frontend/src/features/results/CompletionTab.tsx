@@ -104,6 +104,8 @@ export function CompletionTab({
     data.has_pass_mark ? s !== 'completed' : s !== 'passed' && s !== 'not_passed',
   )
   const pages = Math.max(1, Math.ceil(data.matching / data.page_size))
+  // The start page asked people to confirm its instructions.
+  const confirmations = data.rows.some((row) => row.acknowledged_at)
   const first = data.matching === 0 ? 0 : (page - 1) * data.page_size + 1
   const last = Math.min(data.matching, page * data.page_size)
   const choose = (next: CompletionStatus | null) => {
@@ -197,6 +199,11 @@ export function CompletionTab({
                 <th scope="col" className="hidden py-2 pr-2 font-medium sm:table-cell">
                   Completed
                 </th>
+                {confirmations ? (
+                  <th scope="col" className="hidden py-2 pr-2 font-medium lg:table-cell">
+                    Confirmed instructions
+                  </th>
+                ) : null}
               </tr>
             </thead>
             <tbody className={report.isPlaceholderData ? 'opacity-60' : undefined}>
@@ -241,6 +248,11 @@ export function CompletionTab({
                     <td className="hidden py-2 pr-2 whitespace-nowrap sm:table-cell">
                       {row.completed_at ? dateTime.format(new Date(row.completed_at)) : '–'}
                     </td>
+                    {confirmations ? (
+                      <td className="hidden py-2 pr-2 whitespace-nowrap lg:table-cell">
+                        {row.acknowledged_at ? dateTime.format(new Date(row.acknowledged_at)) : '–'}
+                      </td>
+                    ) : null}
                   </tr>
                 )
               })}

@@ -194,6 +194,7 @@ async def publish(
                 "condition": section["condition"],
                 # Videos only belong to trainings; a survey never publishes one.
                 "video": section.get("video") if survey.kind == "training" else None,
+                "instructions": _instructions(section.get("instructions")),
             }
             for order, section in enumerate(data["sections"])
         ],
@@ -273,6 +274,13 @@ async def close(session: AsyncSession, access: SurveyAccess) -> Survey:
     await session.commit()
     await session.refresh(survey)
     return survey
+
+
+def _instructions(value: dict[str, Any] | None) -> dict[str, Any] | None:
+    """Section instructions worth publishing: empty text publishes nothing."""
+    if not value or not str(value.get("text", "")).strip():
+        return None
+    return {"text": value["text"].strip(), "placement": value.get("placement", "before_video")}
 
 
 def _own_settings(question: dict[str, Any]) -> dict[str, Any]:

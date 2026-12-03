@@ -258,6 +258,7 @@ class CompletionRow:
     attempts: int
     completed_at: datetime | None
     late: bool
+    acknowledged_at: datetime | None = None
 
 
 def _people(scope: Scope) -> Select[Any]:
@@ -306,6 +307,7 @@ def _people(scope: Scope) -> Select[Any]:
             SurveyParticipation.best_score,
             SurveyParticipation.passed,
             SurveyParticipation.passed_at,
+            SurveyParticipation.acknowledged_at,
             first_attempt.label("first_attempt_at"),
             watched.c.employee_id.label("watcher"),
         )
@@ -363,6 +365,7 @@ async def completion_rows(session: AsyncSession, scope: Scope) -> list[Completio
                 attempts=row.attempts or 0,
                 completed_at=completed_at,
                 late=late,
+                acknowledged_at=row.acknowledged_at,
             )
         )
     return rows

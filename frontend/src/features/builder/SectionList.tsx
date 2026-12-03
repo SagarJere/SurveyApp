@@ -1,5 +1,6 @@
 import { useShallow } from 'zustand/react/shallow'
 
+import { SectionInstructionsPanel } from '@/features/instructions/SectionInstructionsPanel'
 import { SectionVideoPanel } from '@/features/video/SectionVideoPanel'
 
 import { AddQuestion, AddSectionButton } from './AddQuestion'
@@ -34,8 +35,9 @@ function SectionBlock({ sectionKey, index }: { sectionKey: string; index: number
         />
       ) : null}
       {collapsed ? null : (
-        <div id={`section-body-${section.key}`} className={multi && training ? 'mt-3' : undefined}>
+        <div id={`section-body-${section.key}`} className={multi ? 'mt-3' : undefined}>
           {training ? <SectionVideoPanel section={section} label={label} /> : null}
+          <SectionInstructionsPanel section={section} label={label} />
           {questionKeys.length ? (
             <ol className={multi ? 'mt-3 flex flex-col gap-3' : 'flex flex-col gap-3'}>
               {questionKeys.map((key) => (

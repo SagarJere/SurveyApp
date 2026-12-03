@@ -142,6 +142,12 @@ class RespondentContext:
         rules: dict[str, Any] = self.settings.get("quiz") or {}
         return rules
 
+    @property
+    def needs_ack(self) -> bool:
+        """The start page asks them to confirm they've read the instructions."""
+        page = self.settings.get("start_page") or {}
+        return bool(page.get("enabled") and page.get("require_ack"))
+
     def attempts_left(self) -> int | None:
         """Trainings: attempts still allowed (None = no limit)."""
         p = self.participation
@@ -268,6 +274,11 @@ class RespondentView:
     can_respond_again: bool
     draft_updated: bool
 
+    @property
+    def acknowledged_at(self) -> datetime | None:
+        p = self.context.participation
+        return p.acknowledged_at if p else None
+
 
 async def respondent_view(
     session: AsyncSession, settings: Settings, user: AuthenticatedUser, survey_id: uuid.UUID
@@ -305,6 +316,39 @@ async def respondent_view(
         and not context.settings.get("one_response", True),
         draft_updated=draft_updated,
     )
+
+
+# --- POST /respond/{id}/acknowledge --------------------------------------------------------
+
+
+async def acknowledge(
+    session: AsyncSession, settings: Settings, user: AuthenticatedUser, survey_id: uuid.UUID
+) -> datetime:
+    """Record that they confirmed the start page's instructions (the first time counts)."""
+    context = await respondent_context(session, settings, user, survey_id)
+    if not context.needs_ack:
+        raise AppError(
+            status_code=status.HTTP_404_NOT_FOUND,
+            message="This survey doesn't ask you to confirm its instructions.",
+        )
+    statement = pg_insert(SurveyParticipation).values(
+        survey_id=survey_id,
+        employee_id=user.employee_id,
+        status="in_progress",
+        acknowledged_at=func.clock_timestamp(),
+    )
+    upsert = statement.on_conflict_do_update(
+        index_elements=[SurveyParticipation.survey_id, SurveyParticipation.employee_id],
+        set_={
+            "acknowledged_at": func.coalesce(
+                SurveyParticipation.acknowledged_at, func.clock_timestamp()
+            )
+        },
+    ).returning(SurveyParticipation.acknowledged_at)
+    when: datetime | None = (await session.execute(upsert)).scalar_one()
+    await session.commit()
+    assert when is not None  # noqa: S101 - set above
+    return when
 
 
 # --- PUT /respond/{id}/draft ----------------------------------------------------------------
@@ -506,7 +550,13 @@ async def check_gate(
 def _refusal(
     context: RespondentContext, participation: SurveyParticipation, *, editing: bool
 ) -> AppError | None:
-    """Why this person can't submit again, if they can't."""
+    """Why this person can't submit (again), if they can't."""
+    if context.needs_ack and participation.acknowledged_at is None:
+        return AppError(
+            status_code=status.HTTP_409_CONFLICT,
+            code="NOT_ACKNOWLEDGED",
+            message="Read the instructions and confirm them before submitting.",
+        )
     if participation.status != "submitted":
         return None
     if context.training:

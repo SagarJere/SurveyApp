@@ -10,6 +10,8 @@ export interface RespondentParticipation {
   can_respond_again: boolean
   /** The survey changed since this draft was saved; answers were kept where possible. */
   draft_updated: boolean
+  /** When they confirmed the start page's instructions, if it asks for that. */
+  acknowledged_at?: string | null
 }
 
 /** A training section's video, ready to play. */
@@ -162,6 +164,15 @@ export async function saveRespondentDraft(
       { skipErrorToast: true },
     )
   ).data
+}
+
+/** Confirm the start page's instructions (the server keeps the first time). */
+export async function acknowledgeInstructions(id: string): Promise<string> {
+  return (
+    await api.post<{ acknowledged_at: string }>(`/respond/${id}/acknowledge`, undefined, {
+      skipErrorToast: true,
+    })
+  ).data.acknowledged_at
 }
 
 /** Trainings: is this answer to a "must answer correctly" question right? (Yes or no only.) */

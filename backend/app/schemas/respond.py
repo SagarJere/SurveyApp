@@ -18,6 +18,8 @@ class Participation(BaseModel):
     can_respond_again: bool
     # The survey was republished since this draft was saved; answers were kept where possible.
     draft_updated: bool
+    # When they confirmed the start page's instructions, if it asks for that.
+    acknowledged_at: datetime | None = None
 
 
 class SectionVideo(BaseModel):
@@ -127,6 +129,10 @@ class MySurvey(BaseModel):
     attempts_left: int | None = None
     best_score: int | None = None
     passed: bool | None = None
+
+
+class Acknowledged(BaseModel):
+    acknowledged_at: datetime
 
 
 class AnswerCheckIn(BaseModel):
