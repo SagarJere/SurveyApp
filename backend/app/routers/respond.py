@@ -13,6 +13,8 @@ from app.db import SessionDep
 from app.errors import AppError, ErrorResponse
 from app.models import ThemeAsset, VideoAsset
 from app.schemas.respond import (
+    AnswerCheckIn,
+    AnswerCheckOut,
     AnswersBody,
     AssetLinks,
     AttemptResult,
@@ -28,6 +30,7 @@ from app.schemas.respond import (
 from app.schemas.videos import VideoProgressIn, VideoProgressOut
 from app.services import respond as service
 from app.services import videos as video_service
+from app.services.scoring import must_be_correct
 from app.services.theme_assets import signed_path
 
 router = APIRouter(tags=["respond"])
@@ -142,6 +145,10 @@ async def get_survey(
     progress = (
         await video_service.progress_for(session, survey_id, user.employee_id) if training else {}
     )
+    # Which questions must be answered correctly: a flag only, never the answer key.
+    key_of = (
+        {q["key"]: must_be_correct(q) for q in view.context.version.scorable()} if training else {}
+    )
     return RespondentSurvey(
         survey_id=survey_id,
         kind="training" if training else "survey",
@@ -153,7 +160,11 @@ async def get_survey(
         theme=content["theme"],
         # The section's raw video settings stay on the server; `videos` has what's playable.
         sections=[{k: v for k, v in s.items() if k != "video"} for s in content["sections"]],
-        questions=content["questions"],
+        # Trainings: flag the questions that must be answered correctly (never their key).
+        questions=[
+            {**q, "must_be_correct": True} if key_of.get(q["key"]) else q
+            for q in content["questions"]
+        ],
         assets=await _assets(request, session, content["theme"]),
         videos=await _section_videos(request, session, content["sections"]) if training else {},
         video_progress={
@@ -257,3 +268,19 @@ async def video_progress(
         completed=body.completed,
     )
     return VideoProgressOut(furthest_seconds=saved.furthest_seconds, completed=saved.completed)
+
+
+@router.post(
+    "/respond/{survey_id}/check",
+    response_model=AnswerCheckOut,
+    responses={**_ERRORS, status.HTTP_404_NOT_FOUND: {"model": ErrorResponse}},
+    summary='Trainings: is this answer to a "must answer correctly" question right?',
+)
+async def check_answer(
+    survey_id: UUID, body: AnswerCheckIn, request: Request, user: CurrentUser, session: SessionDep
+) -> AnswerCheckOut:
+    settings: Settings = request.app.state.settings
+    correct = await service.check_gate(
+        session, settings, user, survey_id, question_key=str(body.question_key), raw=body.answer
+    )
+    return AnswerCheckOut(correct=correct)

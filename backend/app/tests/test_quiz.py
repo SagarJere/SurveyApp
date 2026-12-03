@@ -624,3 +624,83 @@ async def test_repeat_survey_responses_are_numbered(
             )
         ).all()
     assert [tuple(n) for n in numbers] == [(1, None), (2, None)]
+
+
+# --- "must answer correctly to continue" -------------------------------------------------
+
+
+async def gated_training(client: AsyncClient, hr: Headers) -> str:
+    """QS (single choice) and QN (number) must be answered correctly to continue."""
+    draft = quiz_draft()
+    draft["questions"][0]["quiz"]["must_be_correct"] = True
+    draft["questions"][2]["quiz"]["must_be_correct"] = True
+    survey_id = await training(client, hr, draft)
+    assert (await client.post(f"/api/surveys/{survey_id}/publish", headers=hr)).status_code == 200
+    return survey_id
+
+
+async def test_respondents_see_which_questions_must_be_right_but_not_the_answer(
+    client: AsyncClient, engine: AsyncEngine, hr: Headers, person: Callable[[str], Headers]
+) -> None:
+    survey_id = await gated_training(client, hr)
+    response = await client.get(f"/api/respond/{survey_id}", headers=person("W1"))
+
+    flags = {q["key"]: q.get("must_be_correct", False) for q in response.json()["questions"]}
+    assert flags == {QS: True, QM: False, QN: True, QC: False, QF: False}
+    assert "correct_options" not in response.text
+    assert "correct_min" not in response.text
+    async with engine.connect() as connection:
+        stored = (
+            await connection.execute(
+                text(
+                    "SELECT q.quiz FROM survey_questions q "
+                    "JOIN surveys s ON s.current_version_id = q.version_id "
+                    "WHERE s.id = :id AND q.key = :key"
+                ),
+                {"id": survey_id, "key": QS},
+            )
+        ).scalar_one()
+    assert stored == {"points": 2, "correct_options": [A], "must_be_correct": True}
+
+
+async def test_checking_an_answer_says_only_right_or_wrong(
+    client: AsyncClient, engine: AsyncEngine, hr: Headers, person: Callable[[str], Headers]
+) -> None:
+    survey_id = await gated_training(client, hr)
+    who = person("W1")
+
+    async def check(key: str, answer: Any) -> Any:
+        return await client.post(
+            f"/api/respond/{survey_id}/check",
+            headers=who,
+            json={"question_key": key, "answer": answer},
+        )
+
+    wrong, right = await check(QS, B), await check(QS, A)
+    assert (wrong.status_code, wrong.json()) == (200, {"correct": False})
+    assert (right.status_code, right.json()) == (200, {"correct": True})
+    assert (await check(QN, 4)).json() == {"correct": True}
+    assert (await check(QN, 7)).json() == {"correct": False}
+    assert (await check(QN, "not a number")).json() == {"correct": False}
+    assert (await check(QM, [M1, M3])).status_code == 404  # marked, but not a checkpoint
+    assert (await check(str(uuid.uuid4()), A)).status_code == 404
+
+
+async def test_submit_needs_those_answers_to_be_right_and_scores_them_in_full(
+    client: AsyncClient, engine: AsyncEngine, hr: Headers, person: Callable[[str], Headers]
+) -> None:
+    survey_id = await gated_training(client, hr)
+    who = person("W1")
+
+    refused = await submit(client, who, survey_id, {QS: B, QM: [M1, M3], QN: 9, QC: C1})
+    accepted = await attempt(client, who, survey_id, {QS: A, QM: [M2], QN: 4})
+
+    assert refused.status_code == 422
+    assert {
+        i["question_key"]: i["message"] for i in refused.json()["error"]["details"]["issues"]
+    } == {
+        QS: "Answer this correctly to continue.",
+        QN: "Answer this correctly to continue.",
+    }
+    # The checkpoints were right (2 + 1 points); the checkbox question was wrong.
+    assert (accepted["points"], accepted["max_points"]) == (3, 4)

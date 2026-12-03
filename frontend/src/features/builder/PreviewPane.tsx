@@ -2,6 +2,7 @@ import { RotateCcwIcon, SmartphoneIcon } from 'lucide-react'
 import { useState } from 'react'
 
 import { Button } from '@/components/ui/button'
+import { isCorrect, quizKey } from '@/features/quiz/scoring'
 import { ScoreScreen } from '@/features/quiz/ScoreScreen'
 import {
   DEFAULT_QUIZ,
@@ -85,6 +86,16 @@ export function PreviewPane({ stickyTop }: { stickyTop: number }) {
             return undefined
           }}
           onReset={reset}
+          checkAnswer={
+            training
+              ? (questionKey, answer) => {
+                  // Preview has the draft's answer key, so it checks right here.
+                  const question = draft.questions.find((q) => q.key === questionKey)
+                  const key = question ? quizKey(question) : null
+                  return question !== undefined && key !== null && isCorrect(question, key, answer)
+                }
+              : undefined
+          }
           intro={
             training
               ? introText({

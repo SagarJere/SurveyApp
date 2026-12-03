@@ -87,6 +87,9 @@ class QuizKey(_Model):
     )
     correct_min: Annotated[float, Field(ge=-float(MAX_NUMBER), le=float(MAX_NUMBER))] | None = None
     correct_max: Annotated[float, Field(ge=-float(MAX_NUMBER), le=float(MAX_NUMBER))] | None = None
+    # The person can't go past this question until they answer it correctly (they can try
+    # again as often as needed); their final, correct answer is what's scored.
+    must_be_correct: bool = False
 
 
 class Question(_Model):

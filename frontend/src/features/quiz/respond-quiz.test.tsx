@@ -277,3 +277,29 @@ describe('My trainings results', () => {
     )
   })
 })
+
+describe('must answer correctly to continue (taking a training)', () => {
+  it('asks the server whether the answer is right', async () => {
+    const user = userEvent.setup()
+    const gated = training()
+    gated.questions = [{ ...QUIZ.questions[0]!, must_be_correct: true }]
+    vi.spyOn(respondApi, 'getRespondentSurvey').mockResolvedValue(gated)
+    const check = vi
+      .spyOn(respondApi, 'checkAnswer')
+      .mockResolvedValueOnce(false)
+      .mockResolvedValueOnce(true)
+    renderRoute(`/s/${SURVEY_ID}`, { user: TEST_USERS.employee })
+
+    await user.click(await screen.findByRole('radio', { name: 'Run' }))
+    await user.click(screen.getByRole('button', { name: 'Check answer' }))
+    expect(await screen.findByText('Not quite, try again.')).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Submit response' })).toBeDisabled()
+    await user.click(screen.getByRole('radio', { name: 'Raise the alarm' }))
+    await user.click(screen.getByRole('button', { name: 'Check answer' }))
+
+    expect(await screen.findByText('Correct')).toBeInTheDocument()
+    expect(check).toHaveBeenNthCalledWith(1, SURVEY_ID, 'q1', 'b')
+    expect(check).toHaveBeenNthCalledWith(2, SURVEY_ID, 'q1', 'a')
+    expect(screen.getByRole('button', { name: 'Submit response' })).toBeEnabled()
+  })
+})

@@ -164,6 +164,21 @@ export async function saveRespondentDraft(
   ).data
 }
 
+/** Trainings: is this answer to a "must answer correctly" question right? (Yes or no only.) */
+export async function checkAnswer(
+  id: string,
+  questionKey: string,
+  answer: unknown,
+): Promise<boolean> {
+  return (
+    await api.post<{ correct: boolean }>(
+      `/respond/${id}/check`,
+      { question_key: questionKey, answer },
+      { skipErrorToast: true },
+    )
+  ).data.correct
+}
+
 export async function submitAnswers(id: string, answers: Answers): Promise<SubmitResult> {
   return (
     await api.post<SubmitResult>(`/respond/${id}/submit`, { answers }, { skipErrorToast: true })

@@ -49,6 +49,11 @@ export interface Question {
   condition: Condition | null
   /** Trainings: the answer key, or null when the question isn't marked. */
   quiz?: QuizKey | null
+  /**
+   * Respondent payload only: the person must answer this correctly to go on. Sent instead of
+   * the answer key, which stays on the server.
+   */
+  must_be_correct?: boolean
 }
 
 /**
@@ -60,6 +65,8 @@ export interface QuizKey {
   correct_options?: string[]
   correct_min?: number | null
   correct_max?: number | null
+  /** They can't go past this question until it's right; the final, correct answer scores. */
+  must_be_correct?: boolean
 }
 
 export type Retakes = 'none' | 'limit' | 'until_pass' | 'until_perfect'

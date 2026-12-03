@@ -19,6 +19,7 @@ import { usePageTitle } from '@/hooks/use-page-title'
 import { ApiError } from '@/lib/api'
 
 import {
+  checkAnswer as checkTrainingAnswer,
   getRespondentSurvey,
   respondKeys,
   saveVideoProgress,
@@ -200,6 +201,11 @@ function LiveSurvey({ survey, onReload }: { survey: RespondentSurvey; onReload: 
           })
       }}
       onSubmit={submit}
+      checkAnswer={
+        training
+          ? (questionKey, answer) => checkTrainingAnswer(survey.survey_id, questionKey, answer)
+          : undefined
+      }
       intro={
         training
           ? introText({

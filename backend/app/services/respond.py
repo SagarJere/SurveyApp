@@ -36,7 +36,15 @@ from app.services.answers import (
 )
 from app.services.numbers import format_number
 from app.services.results_cache import results_cache
-from app.services.scoring import Score, attempts_left, passed, score_attempt, show_answers
+from app.services.scoring import (
+    Score,
+    attempts_left,
+    is_correct,
+    must_be_correct,
+    passed,
+    score_attempt,
+    show_answers,
+)
 from app.services.survey_logic import evaluate, is_answered
 from app.services.version_content import VersionContent, load_version
 from app.services.videos import Progress, progress_for
@@ -454,6 +462,47 @@ def merge_video_problems(
     return [p for p in problems if p["question_key"] not in blocked] + watch
 
 
+ANSWER_CORRECTLY_MESSAGE = "Answer this correctly to continue."
+WRONG_ANSWER_MESSAGE = "Not quite, try again."
+
+
+def gate_problems(
+    version: VersionContent, visible: list[str], answers: dict[str, Any]
+) -> list[dict[str, str]]:
+    """Trainings: questions that must be answered correctly before going on."""
+    shown = set(visible)
+    return [
+        {"question_key": q["key"], "message": ANSWER_CORRECTLY_MESSAGE}
+        for q in version.scorable()
+        if q["key"] in shown
+        and must_be_correct(q)
+        and not is_correct(q, q["quiz"], answers.get(q["key"]))
+    ]
+
+
+async def check_gate(
+    session: AsyncSession,
+    settings: Settings,
+    user: AuthenticatedUser,
+    survey_id: uuid.UUID,
+    *,
+    question_key: str,
+    raw: Any,
+) -> bool:
+    """Is this answer to a "must answer correctly" question right? Says only yes or no, so
+    the answer key stays on the server."""
+    context = await respondent_context(session, settings, user, survey_id)
+    question = next((q for q in context.version.scorable() if q["key"] == question_key), None)
+    if not context.training or question is None or not must_be_correct(question):
+        raise AppError(
+            status_code=status.HTTP_404_NOT_FOUND, message="That question can't be checked."
+        )
+    cleaned = clean_value(context.version.questions[question_key], raw)
+    if cleaned is None or is_invalid(cleaned):
+        return False
+    return is_correct(question, question["quiz"], cleaned)
+
+
 def _refusal(
     context: RespondentContext, participation: SurveyParticipation, *, editing: bool
 ) -> AppError | None:
@@ -529,9 +578,13 @@ async def submit(
     answers, visible, problems = check_answers(version, raw_answers)
     if context.survey.kind == "training":
         progress = await progress_for(session, survey_id, user.employee_id)
-        problems = merge_video_problems(
-            problems, video_problems(version, visible, answers, progress)
-        )
+        watch = video_problems(version, visible, answers, progress)
+        gates = [
+            g
+            for g in gate_problems(version, visible, answers)
+            if g["question_key"] not in {w["question_key"] for w in watch}
+        ]
+        problems = merge_video_problems(merge_video_problems(problems, gates), watch)
     if problems:
         count = len(problems)
         raise AppError(

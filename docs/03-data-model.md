@@ -337,7 +337,7 @@ A training's draft has the same shape plus these fields (`09-trainings.md`):
     {
       "key": "uuid", "section_key": "uuid", "type": "single", "text": "What should you do first?",
       "options": [ { "key": "uuid-a", "label": "Raise the alarm" } ],
-      "quiz": { "points": 1, "correct_options": ["uuid-a"] }   // or null = not marked
+      "quiz": { "points": 1, "correct_options": ["uuid-a"], "must_be_correct": false }   // or null = not marked
     },
     {
       "key": "uuid", "section_key": "uuid", "type": "number", "text": "How far away should you stand?",

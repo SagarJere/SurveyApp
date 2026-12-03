@@ -128,15 +128,23 @@ def published_key(question: Mapping[str, Any]) -> dict[str, Any] | None:
     if key is None:
         return None
     points = int(key.get("points") or 1)
+    gate = {"must_be_correct": True} if key.get("must_be_correct") else {}
     if question["type"] == "number":
         return {
             "points": points,
             "correct_min": key.get("correct_min"),
             "correct_max": key.get("correct_max"),
+            **gate,
         }
     options = [o["key"] for o in question.get("options") or []]
     chosen = set(key.get("correct_options") or [])
-    return {"points": points, "correct_options": [k for k in options if k in chosen]}
+    return {"points": points, "correct_options": [k for k in options if k in chosen], **gate}
+
+
+def must_be_correct(question: Mapping[str, Any]) -> bool:
+    """A marked question the person must answer correctly before going on."""
+    key = quiz_key(question)
+    return key is not None and bool(key.get("must_be_correct"))
 
 
 def _number_key_problem(question: Mapping[str, Any], key: Mapping[str, Any]) -> str | None:

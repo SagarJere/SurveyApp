@@ -4,7 +4,7 @@
  * navigator, auto-next, money input and theme.
  */
 import { CheckIcon, HomeIcon, Loader2Icon, LockIcon } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { Fragment, useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
 import { Link } from 'react-router'
 
 import { Button } from '@/components/ui/button'
@@ -15,6 +15,9 @@ import { shortDate } from '@/lib/format'
 import { cn } from '@/lib/utils'
 import { VideoPlayer } from '@/features/video/VideoPlayer'
 
+import { quizKey } from '@/features/quiz/scoring'
+
+import { GateCheck, type GateState } from './GateCheck'
 import { Navigator } from './Navigator'
 import { QuestionBlock } from './QuestionBlock'
 import { SurveyCover, SurveyStage } from './theme'
@@ -66,7 +69,21 @@ interface SurveyFormProps {
    * again; videos already watched stay watched.
    */
   doneScreen?: (retake: () => void) => ReactNode
+  /**
+   * Trainings: checks an answer to a "must answer correctly" question (the server in a real
+   * training, the draft's answer key in Preview). Without it, no question is a checkpoint.
+   */
+  checkAnswer?: (questionKey: string, answer: unknown) => Promise<boolean> | boolean
 }
+
+/** The answer last checked for a "must answer correctly" question, and the verdict. */
+interface Check {
+  stamp: string
+  correct: boolean | null
+  failed?: boolean
+}
+
+const stampOf = (value: unknown) => JSON.stringify(value ?? null)
 
 export interface FormVideo {
   url: string
@@ -123,6 +140,7 @@ export function SurveyForm({
   allowSkipVideos = false,
   intro,
   doneScreen,
+  checkAnswer,
 }: SurveyFormProps) {
   const { settings, theme } = survey
   const layout = settings.layout
@@ -147,6 +165,7 @@ export function SurveyForm({
           .map(([key]) => key),
       ),
   )
+  const [checks, setChecks] = useState<Record<string, Check>>({})
   // Set by Next/Back; the next heading to mount takes focus (see focusOnMount).
   const pendingFocus = useRef(false)
   const topRef = useRef<HTMLDivElement>(null)
@@ -183,8 +202,23 @@ export function SurveyForm({
   const staged =
     theme.background_style === 'color' ||
     (theme.background_style === 'image' && assets(theme.background) !== null)
+  /** Trainings: a question the person must answer correctly before going on. */
+  const isGate = (q: Question) =>
+    checkAnswer !== undefined && (q.must_be_correct ?? quizKey(q)?.must_be_correct) === true
+  const gateState = (q: Question): GateState => {
+    const check = checks[q.key]
+    if (check?.stamp !== stampOf(answers[q.key])) return 'idle'
+    if (check.failed) return 'failed'
+    if (check.correct === null) return 'checking'
+    return check.correct ? 'right' : 'wrong'
+  }
+  const gateOpen = (q: Question) => !isGate(q) || gateState(q) === 'right'
   const blocking = (q: Question) =>
-    locked(q.section_key) || answerProblem(q, answers[q.key]) !== null
+    locked(q.section_key) || answerProblem(q, answers[q.key]) !== null || !gateOpen(q)
+  /** The first checkpoint not yet answered correctly: nothing after it is shown. */
+  const firstGate = visible.findIndex((q) => !gateOpen(q))
+  const afterGate = (q: Question) => firstGate !== -1 && visible.indexOf(q) > firstGate
+  const gateWaiting = firstGate !== -1
   const lockedCount = visible.filter((q) => locked(q.section_key)).length
   const firstBlocked = visible.findIndex(blocking)
   const anyBlocked = firstBlocked !== -1
@@ -250,7 +284,11 @@ export function SurveyForm({
     if (layout === 'step' && settings.auto_next && AUTO_NEXT_TYPES.has(question.type)) {
       const index = visible.indexOf(question)
       const stillVisible = evaluate(survey, next).visibleQuestions
-      if (index < stillVisible.length - 1 && answerProblem(question, value) === null) {
+      if (
+        index < stillVisible.length - 1 &&
+        answerProblem(question, value) === null &&
+        !isGate(question)
+      ) {
         scheduleAutoNext(index + 1)
       } else {
         cancelAutoNext()
@@ -296,9 +334,47 @@ export function SurveyForm({
     }
   }
 
-  const block = (question: Question, options: { large?: boolean; focus?: boolean } = {}) => (
+  const runCheck = async (question: Question) => {
+    if (!checkAnswer) return
+    const value = answers[question.key]
+    const stamp = stampOf(value)
+    setChecks((current) => ({ ...current, [question.key]: { stamp, correct: null } }))
+    let verdict: Check
+    try {
+      verdict = { stamp, correct: await checkAnswer(question.key, value) }
+    } catch {
+      verdict = { stamp, correct: null, failed: true }
+    }
+    // Ignore a verdict for an answer they've already changed.
+    setChecks((current) =>
+      current[question.key]?.stamp === stamp ? { ...current, [question.key]: verdict } : current,
+    )
+  }
+
+  const block = (question: Question, options: { large?: boolean; focus?: boolean } = {}) =>
+    isGate(question) ? (
+      // The question and its "Check answer" row share one divider underneath.
+      <div
+        key={question.key}
+        className={options.large ? undefined : 'border-b pb-5 last:border-b-0'}
+      >
+        {questionBlock(question, { ...options, extraClass: 'border-b-0 pb-3' })}
+        <GateCheck
+          state={gateState(question)}
+          answered={isAnswered(answers[question.key])}
+          hasMore={visible.indexOf(question) < visible.length - 1}
+          onCheck={() => void runCheck(question)}
+        />
+      </div>
+    ) : (
+      <Fragment key={question.key}>{questionBlock(question, options)}</Fragment>
+    )
+
+  const questionBlock = (
+    question: Question,
+    options: { large?: boolean; focus?: boolean; extraClass?: string } = {},
+  ) => (
     <QuestionBlock
-      key={question.key}
       ref={options.focus ? focusOnMount : undefined}
       question={question}
       number={numberOf.get(question.key) ?? 0}
@@ -311,13 +387,14 @@ export function SurveyForm({
       large={options.large}
       // One-question layout shows the section as a label, not a heading, so questions are h2 there.
       headingLevel={multiSection && layout !== 'step' ? 3 : 2}
-      className={
+      className={cn(
         options.large && direction
           ? direction === 'forward'
             ? 'animate-step-forward'
             : 'animate-step-back'
-          : undefined
-      }
+          : undefined,
+        options.extraClass,
+      )}
     />
   )
 
@@ -421,11 +498,17 @@ export function SurveyForm({
     const missing = visible.filter(blocking).length
     progress = visible.length ? answeredCount / visible.length : 0
     progressLabel = `${String(answeredCount)} of ${String(visible.length)} answered`
-    body = groups.map((group, index) => (
+    // Sections that start after an unanswered checkpoint aren't shown yet.
+    const shownGroups = groups.filter(
+      (group) => !group.questions[0] || !afterGate(group.questions[0]),
+    )
+    body = shownGroups.map((group, index) => (
       <div key={group.section.key}>
         {multiSection ? sectionHeader(group, index, groups.length) : null}
         {videoBlock(group.section.key, sectionName(group.section.key), group.questions.length)}
-        {locked(group.section.key) ? null : group.questions.map((q) => block(q))}
+        {locked(group.section.key)
+          ? null
+          : group.questions.filter((q) => !afterGate(q)).map((q) => block(q))}
       </div>
     ))
     footer = (
@@ -434,9 +517,11 @@ export function SurveyForm({
         <span className="text-sm text-muted-foreground" aria-live="polite">
           {lockedCount
             ? 'Watch each video to see its questions'
-            : missing
-              ? `${String(missing)} required question${missing > 1 ? 's' : ''} left`
-              : 'All set'}
+            : gateWaiting
+              ? 'Answer the question correctly to go on'
+              : missing
+                ? `${String(missing)} required question${missing > 1 ? 's' : ''} left`
+                : 'All set'}
         </span>
       </>
     )
@@ -465,7 +550,9 @@ export function SurveyForm({
         {videoBlock(group.section.key, sectionName(group.section.key), onPage.length)}
         {locked(group.section.key)
           ? null
-          : onPage.map((q, i) => block(q, { focus: !multiSection && i === 0 }))}
+          : onPage
+              .filter((q) => !afterGate(q))
+              .map((q, i) => block(q, { focus: !multiSection && i === 0 }))}
       </div>
     ) : null
     footer = (
@@ -479,9 +566,11 @@ export function SurveyForm({
         <span className="flex-1 text-center text-sm text-muted-foreground" aria-live="polite">
           {group && locked(group.section.key)
             ? 'Watch the video to continue'
-            : missingOnPage
-              ? `${String(missingOnPage)} required question${missingOnPage > 1 ? 's' : ''} left on this page`
-              : ''}
+            : onPage.some((q) => !gateOpen(q))
+              ? 'Answer correctly to continue'
+              : missingOnPage
+                ? `${String(missingOnPage)} required question${missingOnPage > 1 ? 's' : ''} left on this page`
+                : ''}
         </span>
         {last ? (
           submitButton(missingOnPage > 0 || anyBlocked)
@@ -540,7 +629,13 @@ export function SurveyForm({
           }}
         />
         <span className="flex-1 text-center text-sm text-muted-foreground" aria-live="polite">
-          {questionLocked ? 'Watch the video to continue' : stuck ? 'Answer this to continue' : ''}
+          {questionLocked
+            ? 'Watch the video to continue'
+            : question && !gateOpen(question)
+              ? 'Answer correctly to continue'
+              : stuck
+                ? 'Answer this to continue'
+                : ''}
         </span>
         {last ? (
           submitButton(stuck || anyBlocked)

@@ -67,6 +67,23 @@ export function AnswerKeyEditor({ question, number }: { question: Question; numb
       {key && question.type !== 'number' ? (
         <ChoiceKey question={question} quiz={key} onChange={set} />
       ) : null}
+      {key ? (
+        <div className="mt-2.5 border-t pt-1.5">
+          <Switch
+            checked={key.must_be_correct ?? false}
+            label="Must answer correctly to continue"
+            aria-describedby={id('gate-note')}
+            onCheckedChange={(must_be_correct) => {
+              set({ ...key, must_be_correct })
+            }}
+          />
+          <p id={id('gate-note')} className="text-xs text-muted-foreground">
+            They check their answer and try again until it&apos;s right; the questions after it stay
+            closed until then. The correct answer is never shown, and the final answer scores full
+            points.
+          </p>
+        </div>
+      ) : null}
     </fieldset>
   )
 }

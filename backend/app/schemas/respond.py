@@ -127,3 +127,12 @@ class MySurvey(BaseModel):
     attempts_left: int | None = None
     best_score: int | None = None
     passed: bool | None = None
+
+
+class AnswerCheckIn(BaseModel):
+    question_key: UUID
+    answer: Any = None
+
+
+class AnswerCheckOut(BaseModel):
+    correct: bool

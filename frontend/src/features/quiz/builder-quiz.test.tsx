@@ -232,3 +232,31 @@ describe('Preview of a training', () => {
     expect(within(review).getByText('Your answer: Hybrid')).toBeInTheDocument()
   })
 })
+
+describe('must answer correctly to continue (builder)', () => {
+  it('is an option on marked questions and is saved with the answer key', async () => {
+    const user = userEvent.setup()
+    const draft = trainingDraft()
+    const question = draft.questions[1]!
+    const { saveDraft } = await openBuilder(draft)
+
+    await user.click(screen.getByRole('button', { name: /Which work mode do you follow/ }))
+    const key = screen.getByRole('group', { name: 'Correct answer for Q2' })
+    expect(
+      within(key).queryByRole('switch', { name: 'Must answer correctly to continue' }),
+    ).toBeNull()
+    await user.click(within(key).getByRole('switch', { name: 'Marked question' }))
+    await user.click(within(key).getByRole('button', { name: 'Hybrid' }))
+    await user.click(within(key).getByRole('switch', { name: 'Must answer correctly to continue' }))
+
+    await waitFor(
+      () => {
+        expect(savedQuestion(saveDraft, question.key)?.quiz).toMatchObject({
+          correct_options: [question.options[1]!.key],
+          must_be_correct: true,
+        })
+      },
+      { timeout: 3000 },
+    )
+  })
+})
