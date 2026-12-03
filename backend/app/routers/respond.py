@@ -85,6 +85,7 @@ async def _section_videos(
                 url=url,
                 allow_seek=bool(video.get("allow_seek")),
                 allow_speed=bool(video.get("allow_speed")),
+                pause_when_away=bool(video.get("pause_when_away")),
                 duration_seconds=duration,
             )
     return out

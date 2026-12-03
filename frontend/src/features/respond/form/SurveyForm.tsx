@@ -72,6 +72,7 @@ export interface FormVideo {
   url: string
   allow_seek: boolean
   allow_speed: boolean
+  pause_when_away?: boolean
 }
 
 const AUTO_NEXT_MS = 350
@@ -338,6 +339,7 @@ export function SurveyForm({
           title={title}
           allowSeek={video.allow_seek}
           allowSpeed={video.allow_speed}
+          pauseWhenAway={video.pause_when_away ?? false}
           completed={!isLocked}
           startAt={videoProgress?.[sectionKey]?.furthest_seconds ?? 0}
           onProgress={(seconds) => {

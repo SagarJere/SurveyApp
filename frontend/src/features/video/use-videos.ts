@@ -42,7 +42,12 @@ export function useDraftVideos(
             : undefined
           : video.url?.trim()
       if (url) {
-        out[section.key] = { url, allow_seek: video.allow_seek, allow_speed: video.allow_speed }
+        out[section.key] = {
+          url,
+          allow_seek: video.allow_seek,
+          allow_speed: video.allow_speed,
+          pause_when_away: video.pause_when_away ?? false,
+        }
       }
     }
     return out

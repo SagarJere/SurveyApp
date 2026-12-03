@@ -86,6 +86,8 @@ export interface SectionVideo {
   url?: string | null
   allow_seek: boolean
   allow_speed: boolean
+  /** Pause when the person clicks elsewhere, leaves the tab or app, or scrolls it away. */
+  pause_when_away?: boolean
 }
 
 export interface Section {

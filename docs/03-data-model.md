@@ -328,7 +328,8 @@ A training's draft has the same shape plus these fields (`09-trainings.md`):
         "asset_id": "uuid",                  // when source = "upload" (video_assets.id)
         "url": null,                         // when source = "link": http(s) address of an MP4/WebM
         "allow_seek": false,
-        "allow_speed": false
+        "allow_speed": false,
+        "pause_when_away": true              // pause on clicks elsewhere, leaving, scrolling away
       }
     }
   ],

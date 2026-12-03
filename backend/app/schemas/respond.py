@@ -26,6 +26,7 @@ class SectionVideo(BaseModel):
     url: str
     allow_seek: bool
     allow_speed: bool
+    pause_when_away: bool = False
     duration_seconds: int | None
 
 

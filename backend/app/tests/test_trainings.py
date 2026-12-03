@@ -58,7 +58,12 @@ def training_draft(
                 "title": "Preventing fires",
                 "description": "",
                 "condition": None,
-                "video": {"source": "upload", "asset_id": upload_id, "allow_seek": False},
+                "video": {
+                    "source": "upload",
+                    "asset_id": upload_id,
+                    "allow_seek": False,
+                    "pause_when_away": True,
+                },
             },
             {
                 "key": S2,
@@ -342,11 +347,14 @@ async def test_respondents_get_playable_videos_but_not_their_settings(
     assert all("video" not in section for section in body["sections"])
     assert body["videos"][S1]["url"].startswith(f"/api/files/videos/{video_id}?exp=")
     assert body["videos"][S1]["allow_seek"] is False
+    assert body["videos"][S1]["pause_when_away"] is True
     assert body["videos"][S1]["duration_seconds"] == 512
     assert body["videos"][S2] == {
         "url": "https://videos.example/fire.mp4",
         "allow_seek": False,
         "allow_speed": True,
+        # Not set: older videos keep playing when the person looks away.
+        "pause_when_away": False,
         "duration_seconds": None,
     }
     assert body["video_progress"] == {}

@@ -17,6 +17,7 @@ export interface PlayableVideo {
   url: string
   allow_seek: boolean
   allow_speed: boolean
+  pause_when_away?: boolean
   duration_seconds: number | null
 }
 

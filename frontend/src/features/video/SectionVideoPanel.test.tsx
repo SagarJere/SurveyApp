@@ -68,6 +68,10 @@ describe('video sections in the builder', () => {
       within(panel).getByText('The questions in this section appear after the video ends.'),
     ).toBeInTheDocument()
 
+    // New videos pause when the person looks away, unless HR turns it off.
+    expect(
+      within(panel).getByRole('switch', { name: 'Pause when the person looks away' }),
+    ).toBeChecked()
     await user.click(within(panel).getByRole('switch', { name: 'Allow skipping ahead' }))
     await waitFor(
       () => {
@@ -80,6 +84,7 @@ describe('video sections in the builder', () => {
           url: null,
           allow_seek: true,
           allow_speed: false,
+          pause_when_away: true,
         })
       },
       { timeout: 3000 },

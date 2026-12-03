@@ -129,6 +129,9 @@ class SectionVideo(_Model):
     url: Annotated[str, Field(max_length=MAX_VIDEO_URL_LENGTH)] | None = None  # source = "link"
     allow_seek: bool = False
     allow_speed: bool = False
+    # Pause when the person clicks elsewhere, leaves the tab or app, or scrolls the video out
+    # of view. New videos turn it on in the builder; older ones keep playing as before.
+    pause_when_away: bool = False
 
     @model_validator(mode="after")
     def _check_source(self) -> "SectionVideo":

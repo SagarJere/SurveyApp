@@ -33,6 +33,7 @@ const NEW_VIDEO: SectionVideo = {
   url: null,
   allow_seek: false,
   allow_speed: false,
+  pause_when_away: true,
 }
 
 /** Trainings: the video at the top of a section, in the builder (docs/09-trainings.md). */
@@ -133,6 +134,21 @@ export function SectionVideoPanel({ section, label }: { section: Section; label:
           }}
           label="Allow changing the playback speed"
         />
+        <Switch
+          checked={video.pause_when_away ?? false}
+          onCheckedChange={(pause_when_away) => {
+            set({ pause_when_away })
+          }}
+          label="Pause when the person looks away"
+          aria-describedby={`pause-away-${section.key}`}
+        />
+        <p
+          id={`pause-away-${section.key}`}
+          className="-mt-1.5 ml-[46px] text-xs text-muted-foreground"
+        >
+          Clicking anywhere else, right-clicking the video, switching tab or app, or scrolling it
+          out of view pauses it until they press Play.
+        </p>
       </div>
     </div>
   )

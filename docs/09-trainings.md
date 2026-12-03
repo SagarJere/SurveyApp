@@ -29,6 +29,7 @@ The kind is chosen when the survey is created and can't be changed. Everything e
 - **Per-video options** (creator's choice, both off by default):
   - **Allow skipping ahead.** Off: the person can pause and rewind but can't move past the furthest point they've watched.
   - **Allow changing the playback speed.** Off: always 1×.
+  - **Pause when the person looks away** (on by default for new videos; added 2026-12-03). The video pauses when the person clicks or taps anywhere outside it, right-clicks it (the browser's video menu is blocked too), switches tab, app or window, scrolls so less than half of it is on screen, or leaves the page. A note says why, and they press Play to carry on. Watching still only counts while it plays.
 - **The rule:** the section's questions stay hidden until its video has played to the end ("The questions appear when the video ends"). In the one-question layout the video sits on the step of the section's first question, and Next waits until it ends (so question numbers and the navigator stay as they are).
 - **Remembered:** finishing a video is saved on the server, so leaving and coming back doesn't mean watching again. Watching again is always allowed.
 - **Honest limit:** "watched" is reported by the browser. The server records and enforces it (questions of an unwatched video section can't be submitted), but it can't prove a person actually watched.
